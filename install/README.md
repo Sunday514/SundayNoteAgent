@@ -66,7 +66,7 @@ Project 提供 [Agent 接入约定模板](../skills/sunday-note-project/assets/A
 
 未设置 XDG 时分别使用 `~/.config`、`~/.local/state`、`~/.local/share`。这些目录和 Codex 凭据都不进入 vault 或仓库。
 
-QuickAdd 按现有 ID 更新本项目入口，保留用户 choices；个人模式提供每日记录、日记与周/月统计，工作模式仅提供工作每日记录。脚本位于可见托管目录，移动或停用 Agent 插件不影响它。缺少 Obsidian 插件时报告跳过，不自动启用。
+QuickAdd 按现有 ID 更新本项目入口；若用户入口同名，保留并提示跳过托管入口。个人和工作模式均提供日/周/月记录入口，已有记录只打开，缺失时按对应模板创建。个人模式另有日记与周/月统计，打开记录不会执行统计或生成总结。脚本位于可见托管目录，移动或停用 Agent 插件不影响它。缺少 Obsidian 插件时报告跳过，不自动启用。
 
 根规则由 scaffold 与模式段生成，保留个人模式末尾唯一的“个性化响应”段。首页、Daily 模板和个人上下文仅在缺失时创建；迁移不覆盖已有 Routine 模板。需要刷新托管 Weekly/Monthly 时显式运行基础安装器，使用相同外置 `--install-state`。
 

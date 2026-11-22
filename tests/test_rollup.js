@@ -167,12 +167,36 @@ async function testWorkDaily() {
   assert.equal(fixture.files.get(pathname), "工作记录正文");
 }
 
+async function testWeekAndMonthOpening() {
+  for (const mode of ["personal", "work"]) {
+    const scope = mode === "work" ? "工作" : "个人";
+    for (const [period, folder, title] of [["week", "每周", "2026-W53"], ["month", "每月", "2027-01"]]) {
+      const templatePath = `${scope}模板/${folder}记录.md`;
+      const templateSource = `templates/${mode === "work" ? "work/" : ""}${folder}记录.md`;
+      const fixture = makeApp({ [templatePath]: repoText(templateSource) });
+      const params = { app: fixture.app, variables: { date: "2027-01-01" } };
+      await createDaily(params, { mode, period });
+      const pathname = `${scope}记录/${folder}/${title}.md`;
+      const content = fixture.files.get(pathname);
+      assert.ok(content.includes(title));
+      assert.doesNotMatch(content, /\{\{/);
+      assert.equal(fixture.files.size, 2);
+      fixture.files.set(pathname, "人工计划与记录");
+      fixture.files.delete(templatePath);
+      await createDaily(params, { mode, period });
+      assert.equal(fixture.files.get(pathname), "人工计划与记录");
+      assert.deepEqual(fixture.opened, [pathname, pathname]);
+    }
+  }
+}
+
 (async () => {
   await testWeekly();
   await testMonth();
   await testNoCreationOrOverwrite();
   await testDailyAndDiary();
   await testWorkDaily();
+  await testWeekAndMonthOpening();
   console.log("routine fixture passed");
 })().catch((error) => {
   console.error(error);

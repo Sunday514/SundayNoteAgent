@@ -59,16 +59,22 @@ def configure_quickadd(vault_root: Path, config_root: Path, enabled: set[str], m
     target = plugin_data_path(vault_root, "quickadd")
     current = load_json(target) if target.exists() else {}
     desired_choices = load_json(config_root / "quickadd.json")["choices"]
-    owned_ids = {choice["id"] for choice in desired_choices}
-    owned_names = {choice["name"] for choice in desired_choices}
+    owned_ids = {choice["id"] for choice in desired_choices} | {"sunday-note-rollup-month-pack"}
     if mode == "work":
-        desired_choices = [choice for choice in desired_choices if choice["id"] == "sunday-note-create-daily"]
-        desired_choices[0]["macro"]["commands"][0]["settings"] = {"mode": "work"}
-    current["choices"] = [
-        choice
-        for choice in current.get("choices", [])
-        if choice.get("id") not in owned_ids and choice.get("name") not in owned_names
-    ] + desired_choices
+        desired_choices = [choice for choice in desired_choices if choice["id"] in {
+            "sunday-note-create-daily", "sunday-note-create-weekly", "sunday-note-create-monthly"
+        }]
+        for choice in desired_choices:
+            command = choice["macro"]["commands"][0]
+            command["settings"] = {**command.get("settings", {}), "mode": "work"}
+    kept_choices = [choice for choice in current.get("choices", []) if choice.get("id") not in owned_ids]
+    kept_names = {choice.get("name") for choice in kept_choices}
+    for choice in desired_choices:
+        if choice["name"] in kept_names:
+            print(f"QuickAdd 同名冲突：保留用户入口「{choice['name']}」，跳过托管入口。")
+        else:
+            kept_choices.append(choice)
+    current["choices"] = kept_choices
     write_json(target, current)
     print("已配置可选工作流：QuickAdd Routine 自动化。")
 

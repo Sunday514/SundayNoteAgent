@@ -67,6 +67,9 @@ test ! -e "$vault/.obsidian/plugins/quickadd/data.json" || fail "installer confi
 assert_output_contains "$install_output" "可选工作流未配置：Calendar Weekly 创建"
 assert_output_contains "$install_output" "可选工作流未配置：QuickAdd Routine 自动化"
 assert_output_contains "$install_output" "安装期间应关闭 Obsidian"
+assert_file_contains "$vault/首页.md" "[[个人记录/每周]]"
+assert_file_contains "$vault/首页.md" "[[个人项目]]"
+assert_file_contains "$vault/首页.md" "[[知识库]]"
 for required_dir in \
   .import_files \
   知识库 \
@@ -141,9 +144,21 @@ cat > "$integrated/.obsidian/plugins/quickadd/data.json" <<'EOF'
       "type": "Macro"
     },
     {
-      "id": "legacy-month-choice",
+      "id": "sunday-note-rollup-month-pack",
       "name": "刷新每月统计",
       "type": "Macro"
+    },
+    {
+      "id": "sunday-note-create-daily",
+      "name": "创建每日记录",
+      "type": "Macro",
+      "macro": {"commands": [{"path": "SundayNoteTools/quickadd/create_daily.js"}]}
+    },
+    {
+      "id": "custom-weekly",
+      "name": "打开本周记录",
+      "type": "Capture",
+      "captureTo": "用户周记.md"
     }
   ],
   "localSetting": "preserve-me"
@@ -153,12 +168,24 @@ EOF
 printf '%s\n' '{"daily-notes":true}' > "$integrated/.obsidian/core-plugins.json"
 printf '%s\n' '{"autorun":true,"folder":"old-daily"}' > "$integrated/.obsidian/daily-notes.json"
 cp "$integrated/.obsidian/community-plugins.json" "$TMP_ROOT/community-plugins.before.json"
+quickadd_data="$integrated/.obsidian/plugins/quickadd/data.json"
+cp "$quickadd_data" "$TMP_ROOT/quickadd.before.json"
+mkdir -p "$integrated/SundayNoteTools/quickadd"
+printf '%s\n' '// old daily script' > "$integrated/SundayNoteTools/quickadd/create_daily.js"
+printf '%s\n' '["calendar","unrelated-plugin"]' > "$integrated/.obsidian/community-plugins.json"
+disabled_output="$(bash "$ROOT/install/install.sh" --vault-root "$integrated")"
+assert_output_contains "$disabled_output" "可选工作流未配置：QuickAdd Routine 自动化"
+assert_same_file "$TMP_ROOT/quickadd.before.json" "$quickadd_data"
+assert_same_file "$ROOT/automation/quickadd/create_daily.js" "$integrated/SundayNoteTools/quickadd/create_daily.js"
+cp "$TMP_ROOT/community-plugins.before.json" "$integrated/.obsidian/community-plugins.json"
+
 python3_only_path="$TMP_ROOT/python3-only-bin"
 make_command_path "$python3_only_path" bash cat chmod cp dirname grep mkdir mktemp python3 rm tail touch
 test ! -e "$python3_only_path/python" || fail "python3-only fixture unexpectedly exposes python"
 integration_output="$(PATH="$python3_only_path" "$python3_only_path/bash" "$ROOT/install/install.sh" --vault-root "$integrated")"
 assert_output_contains "$integration_output" "已配置可选工作流：Calendar Weekly 创建。"
 assert_output_contains "$integration_output" "已配置可选工作流：QuickAdd Routine 自动化。"
+assert_output_contains "$integration_output" "QuickAdd 同名冲突：保留用户入口「打开本周记录」，跳过托管入口。"
 assert_same_file "$TMP_ROOT/community-plugins.before.json" "$integrated/.obsidian/community-plugins.json"
 
 assert_file_contains "$integrated/.obsidian/daily-notes.json" '"folder": "个人记录/每日"'
@@ -171,7 +198,6 @@ assert_file_contains "$calendar_data" '"weeklyNoteFormat": "gggg-[W]ww"'
 assert_file_contains "$calendar_data" '"weeklyNoteTemplate": "个人模板/每周记录.md"'
 assert_file_contains "$calendar_data" '"weeklyNoteFolder": "个人记录/每周"'
 
-quickadd_data="$integrated/.obsidian/plugins/quickadd/data.json"
 assert_file_contains "$quickadd_data" '"id": "custom-choice"'
 assert_file_contains "$quickadd_data" '"localSetting": "preserve-me"'
 assert_file_contains "$quickadd_data" '"name": "统计本周打卡"'
@@ -192,10 +218,16 @@ expected = {
     "sunday-note-rollup-week",
     "sunday-note-rollup-month",
     "sunday-note-create-daily",
+    "sunday-note-create-monthly",
     "sunday-note-create-diary",
 }
 assert all(ids.count(choice_id) == 1 for choice_id in expected)
-assert "legacy-month-choice" not in ids
+assert "sunday-note-rollup-month-pack" not in ids
+assert "sunday-note-create-weekly" not in ids
+assert names.count("打开本周记录") == 1
+assert next(choice for choice in data["choices"] if choice["id"] == "custom-weekly") == {
+    "id": "custom-weekly", "name": "打开本周记录", "type": "Capture", "captureTo": "用户周记.md",
+}
 assert names.count("统计本周打卡") == 1
 assert names.count("刷新每月统计") == 1
 assert "custom-choice" in ids
@@ -456,12 +488,15 @@ assert_file_contains "$work/AGENTS.md" '## 工作模式'
 assert_file_contains "$work/.sunday-note-agent/install-mode" 'work'
 assert_file_contains "$work/.obsidian/daily-notes.json" '工作记录/每日'
 assert_file_contains "$work/.obsidian/plugins/calendar/data.json" '工作模板/每周记录.md'
+assert_file_contains "$work/首页.md" "[[工作记录/每周]]"
+assert_file_contains "$work/首页.md" "[[工作项目]]"
+assert_file_contains "$work/首页.md" "[[知识库]]"
 python - "$work" <<'PY'
 import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 choices = json.loads((root / '.obsidian/plugins/quickadd/data.json').read_text())['choices']
-assert {c['id'] for c in choices} == {'custom', 'sunday-note-create-daily'}
+assert {c['id'] for c in choices} == {'custom', 'sunday-note-create-daily', 'sunday-note-create-weekly', 'sunday-note-create-monthly'}
 daily = next(c for c in choices if c['id'] == 'sunday-note-create-daily')
 assert daily['macro']['commands'][0]['settings'] == {'mode': 'work'}
 assert '个人' not in (root / '首页.md').read_text()

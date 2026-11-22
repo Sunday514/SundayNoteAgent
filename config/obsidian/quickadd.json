@@ -39,6 +39,46 @@
       "runOnStartup": false
     },
     {
+      "id": "sunday-note-create-weekly",
+      "name": "打开本周记录",
+      "type": "Macro",
+      "command": true,
+      "macro": {
+        "id": "sunday-note-create-weekly-macro",
+        "name": "打开本周记录",
+        "commands": [
+          {
+            "id": "sunday-note-create-weekly-script",
+            "name": "create_daily",
+            "type": "UserScript",
+            "path": "SundayNoteTools/quickadd/create_daily.js",
+            "settings": { "period": "week" }
+          }
+        ]
+      },
+      "runOnStartup": false
+    },
+    {
+      "id": "sunday-note-create-monthly",
+      "name": "打开本月记录",
+      "type": "Macro",
+      "command": true,
+      "macro": {
+        "id": "sunday-note-create-monthly-macro",
+        "name": "打开本月记录",
+        "commands": [
+          {
+            "id": "sunday-note-create-monthly-script",
+            "name": "create_daily",
+            "type": "UserScript",
+            "path": "SundayNoteTools/quickadd/create_daily.js",
+            "settings": { "period": "month" }
+          }
+        ]
+      },
+      "runOnStartup": false
+    },
+    {
       "id": "sunday-note-rollup-week",
       "name": "统计本周打卡",
       "type": "Macro",

@@ -1,16 +1,21 @@
-module.exports = async function createDaily(params, settings = {}) {
+// 保留旧脚本路径，供升级时未启用 QuickAdd 的 Vault 继续使用。
+module.exports = async function createRoutine(params, settings = {}) {
   const { app, variables = {} } = params;
   const scope = settings.mode === "work" ? "工作" : "个人";
   const dateText = getDateFromVariables(variables) || formatDate(new Date());
   const date = parseDate(dateText);
   const week = isoWeekId(date);
   const weekday = weekdayName(date);
-  const path = `${scope}记录/每日/${dateText}.md`;
+  const period = settings.period || "day";
+  const folder = { day: "每日", week: "每周", month: "每月" }[period];
+  if (!folder) throw new Error(`不支持的记录周期：${period}`);
+  const title = period === "week" ? week : period === "month" ? dateText.slice(0, 7) : dateText;
+  const path = `${scope}记录/${folder}/${title}.md`;
   let file = app.vault.getAbstractFileByPath(path);
   if (!file) {
-    const template = await app.vault.adapter.read(`${scope}模板/每日记录.md`);
-    const content = renderTemplate(template, { dateText, week, weekday });
-    await ensureFolder(app, `${scope}记录/每日`);
+    const template = await app.vault.adapter.read(`${scope}模板/${folder}记录.md`);
+    const content = renderTemplate(template, { dateText, week, weekday, title });
+    await ensureFolder(app, `${scope}记录/${folder}`);
     file = await app.vault.create(path, content);
   }
   await app.workspace.getLeaf(false).openFile(file);
@@ -47,8 +52,10 @@ function weekdayName(date) {
   return ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][date.getDay()];
 }
 
-function renderTemplate(template, { dateText, week, weekday }) {
+function renderTemplate(template, { dateText, week, weekday, title }) {
   return template
+    .replace(/{{title}}/g, title)
+    .replace(/{{DATE:YYYY-MM}}/g, dateText.slice(0, 7))
     .replace(/{{DATE:YYYY-MM-DD}}/g, dateText)
     .replace(/{{DATE:gggg-\[W\]ww}}/g, week)
     .replace(/{{WEEKDAY}}/g, weekday)
