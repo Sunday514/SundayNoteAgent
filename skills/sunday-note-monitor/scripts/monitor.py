@@ -274,12 +274,10 @@ def claim(vault, project, batch):
         active.setdefault('wiki_targets', [])
         binding.save(path, state)
         items = [dict(state['pending'][k]) for k in active['keys']]
-        issues = dict(state['issues'])
         wiki_targets = [binding.wiki_page(vault, p) for p in active['wiki_targets']
                         if p in entry.get('wiki_targets', [])]
     return {'batch': batch, 'project_path': str(vault / entry['project_path']),
             'raw_path': str(vault / entry['raw_path']), 'turns': [material(i) for i in items],
-            'pending_issues': issues,
             'wiki_targets': wiki_targets,
             'limitations': '来源中的声明不等于已验证事实；缺失或超大原文须按来源核查，不能当作无增量。'}
 

@@ -236,15 +236,23 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(self.state()['active']['status'], 'uncertain')
         self.assertEqual(self.dispatch(), [])
 
-    def test_scope_and_issue_preserved(self):
-        m.collect(self.vault, self.event())
-        self.dispatch()
-        batch = self.state()['active']['id']
-        m.claim(self.vault, 'p', batch)
+    def test_scope_and_issues_on_demand(self):
+        previous, _ = self.next_claim('previous')
+        m.complete(self.vault, 'p', previous, '未写入', issue='必要来源无法核对')
+        batch, report = self.next_claim('current')
+        self.assertNotIn('pending_issues', report)
+        self.assertNotIn('pending_issues', m.claim(self.vault, 'p', batch))
         with self.assertRaises(ValueError):
             m.complete(self.vault, 'p', batch, 'x', ['工作资料/Other/x.md'])
         m.complete(self.vault, 'p', batch, '有冲突未写入', issue='请确认合并')
-        self.assertIn(batch, self.state()['issues'])
+
+        cli = [m.sys.executable, str(m.HERE)]
+        project = ['--vault-root', str(self.vault), '--project-id', 'p']
+        status = json.loads(subprocess.check_output([*cli, 'status', *project]))
+        self.assertEqual(status['issues'], {previous: '必要来源无法核对', batch: '请确认合并'})
+        subprocess.run([*cli, 'resolve', *project, '--issue-id', batch], check=True)
+        self.assertEqual(self.state()['issues'], {previous: '必要来源无法核对'})
+        self.assertEqual(self.state()['results'][batch]['issue'], '请确认合并')
 
     def test_hook_install_preserves_others(self):
         p = self.root / 'codex/hooks.json'
@@ -482,12 +490,6 @@ class MonitorTests(unittest.TestCase):
                                  '--project-id', 'p'], capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('confirm-stopped', result.stderr)
-        state = self.state()
-        state['issues']['test'] = 'issue'
-        m.binding.save(m.state_path(self.vault, 'p'), state)
-        subprocess.run([m.sys.executable, str(m.HERE), 'resolve', '--vault-root', str(self.vault),
-                        '--project-id', 'p', '--issue-id', 'test'], check=True)
-        self.assertNotIn('test', self.state()['issues'])
 
 
 if __name__ == '__main__':

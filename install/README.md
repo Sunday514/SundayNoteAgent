@@ -151,13 +151,15 @@ python3 "$MONITOR" uninstall --vault-root /path/to/vault
 
 只登记来源 Codex Home 的 `sessions/` 中可核对身份的持久主会话；side chat、ephemeral、子 Agent 和未知来源均不回流。显式临时标记直接拒绝，无持久转录也拒绝；不会因 cwd 属于项目或会话已绑定而绕过过滤。客户端新增来源格式须先验证，不默认放行。
 
-状态位于 `<vault>/.import_files/sunday-note-agent/<project-id>/state.json`，不参与 Git 或设备同步，不作为 Raw 或知识来源；批次和去重记录不可按普通缓存清理。项目绑定仍在 Vault 外。每项目仅一个未完成批次，运行中新增轮次合并；超时或发送结果不明不自动重发。确认旧请求不在排队或执行后才用 `retry --confirm-stopped`。未解决事项由 `status` 查看，明确处理后用 `resolve --issue-id <id>` 关闭。完成或无增量均由 Skill 登记，成功后清除临时原文；用量无法观测时记为未知。
+状态位于 `<vault>/.import_files/sunday-note-agent/<project-id>/state.json`，不参与 Git 或设备同步，不作为 Raw 或知识来源。批次和去重记录不可按普通缓存清理。项目绑定仍在 Vault 外。每项目仅一个未完成批次，超时或发送结果不明不自动重发。确认旧请求不在排队或执行后才用 `retry --confirm-stopped`。
 
 每项目两次投递尝试至少间隔 30 分钟，首次有已结束轮次时立即投递。等待期间继续累计证据，由单个后台等待进程到期投递；领取时合并所有已结束轮次，领取后新增轮次留到下一批。等待不阻塞来源会话；项目停用或卸载 Hook 后，自动等待进程退出并保留积压，已投递批次不取消。机器休眠会延后投递；重启或等待进程退出后，积压仍保留，由后续 Hook 或手动 `dispatch` 恢复。`retry` 也遵守间隔，发送结果不明仍须先确认旧请求已停止。
 
 ### 按增量回流与结果查看
 
-每批的简短结果、修改文件与时间保留在状态的 `results` 中，不保留完整模型输出；`status` 显示最近结果。原文完成后清除，来源标识仅用于本机去重，不写入 Raw。
+完成或无增量均由 Skill 登记。`results` 保留简短结果、修改文件与时间，用量无法观测时记为未知。完成后清除临时原文，来源标识仅用于本机去重，不写入 Raw。
+
+`complete --issue` 仅登记影响知识维护的异常。领取和重领的 `claim` 输出不再包含 `pending_issues`。旧问题保留在原状态中，按需用 `status` 查看最近结果和未解决的 `issues`。确认问题已处理后，用 `resolve --issue-id <id>` 逐项关闭，批次结果保留。
 
 每批先判断实质增量，没有明确变化就登记完成，不编辑 Raw 或为找更新而查 Wiki。仅有稳定知识增量或纠错线索时，才在同一批次按需核对获准 Wiki；已有等价知识则不写。综合整理仅处理相关小节实际存在的结构问题，具体判断见 Monitor 与 Ingest。
 
@@ -177,7 +179,7 @@ python3 skills/sunday-note-project/scripts/project_binding.py wiki-targets --vau
 
 每批首次领取冻结 Wiki 名单，重领返回与当前授权的交集，完成时再次校验；新增页面不进入已领取批次。名单表示允许写入的范围，不要求每批读取或修改。语义判断按 [Monitor](../skills/sunday-note-monitor/SKILL.md) 和 [Ingest](../skills/sunday-note-ingest/SKILL.md) 执行。
 
-`complete --wiki-file <Vault 相对路径>` 可重复，Wiki 修改单独记入 `results.wiki_files`；未完成用 `--issue` 说明，不自动重投递。页面校验限制授权与完成登记，不是文件工具的硬沙箱；应保留写前版本并复核实际 diff。
+`complete --wiki-file <Vault 相对路径>` 可重复，Wiki 修改单独记入 `results.wiki_files`。页面校验限制授权与完成登记，不是文件工具的硬沙箱。应保留写前版本并复核实际 diff。
 
 ## 回归验证
 
